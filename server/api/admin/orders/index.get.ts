@@ -1,17 +1,20 @@
 /**
  * API: GET /api/admin/orders
  * Admin: Lấy tất cả orders
- * Xác thực bằng header x-admin-key
+ * Xác thực bằng JWT token + role admin
  */
 import { Order } from '../../../models/order.model'
 import { User } from '../../../models/user.model'
 
 export default defineEventHandler(async (event) => {
-  // Xác thực admin bằng secret key
-  const adminKey = getHeader(event, 'x-admin-key')
-  const config = useRuntimeConfig()
+  // Xác thực admin bằng JWT token
+  const token = getCookie(event, 'auth_token')
+  if (!token) {
+    throw createError({ statusCode: 401, message: 'Chưa đăng nhập' })
+  }
 
-  if (!adminKey || adminKey !== config.adminKey) {
+  const payload = verifyToken(token)
+  if (!payload || payload.role !== 'admin') {
     throw createError({ statusCode: 403, message: 'Không có quyền truy cập' })
   }
 

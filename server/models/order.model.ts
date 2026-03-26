@@ -30,6 +30,11 @@ const orderSchema = new mongoose.Schema({
     type: String,
     default: 'Windows Server 2022',
   },
+  // Chu kỳ thanh toán (số tháng)
+  months: {
+    type: Number,
+    default: 1,
+  },
   // RAM thêm (GB), +25,000 VNĐ/GB
   extraRam: {
     type: Number,

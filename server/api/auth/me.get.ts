@@ -34,6 +34,7 @@ export default defineEventHandler(async (event) => {
     user: {
       id: user._id,
       email: user.email,
+      role: (user as any).role || 'user',
     },
   }
 })

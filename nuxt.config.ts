@@ -20,6 +20,8 @@ export default defineNuxtConfig({
     bankAccount: process.env.BANK_ACCOUNT || '',
     bankAccountName: process.env.BANK_ACCOUNT_NAME || '',
     adminKey: process.env.ADMIN_KEY || 'default-admin-key',
+    telegramBotToken: process.env.TELEGRAM_BOT_TOKEN || '',
+    telegramChatId: process.env.TELEGRAM_CHAT_ID || '',
 
     // Public (có thể truy cập từ client)
     public: {
@@ -45,6 +47,11 @@ export default defineNuxtConfig({
         },
       ],
       link: [
+        {
+          rel: 'icon',
+          type: 'image/png',
+          href: '/favicon.png',
+        },
         {
           rel: 'stylesheet',
           href: 'https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap',

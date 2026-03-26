@@ -9,7 +9,7 @@
         <!-- Brand -->
         <div class="footer-brand">
           <div class="footer-logo">
-            <Server :size="20" style="color: var(--color-accent-primary)" />
+            <img src="~/assets/images/logo.png" alt="VPSShop" class="footer-logo-img" />
             <span class="logo-text">VPS<span class="accent">Shop</span></span>
           </div>
           <p class="footer-desc">
@@ -48,7 +48,7 @@
 </template>
 
 <script setup lang="ts">
-import { Server, Mail, Phone, Globe } from 'lucide-vue-next'
+import { Mail, Phone, Globe } from 'lucide-vue-next'
 
 const currentYear = new Date().getFullYear()
 </script>
@@ -78,6 +78,13 @@ const currentYear = new Date().getFullYear()
 
 .footer-logo .accent {
   color: var(--color-accent-primary);
+}
+
+.footer-logo-img {
+  width: 24px;
+  height: 24px;
+  object-fit: contain;
+  border-radius: 4px;
 }
 
 .footer-desc {

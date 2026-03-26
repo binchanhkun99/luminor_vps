@@ -388,9 +388,13 @@ async function copyText(text: string) {
   border: none;
   cursor: pointer;
   font-size: 13px;
-  opacity: 0.5;
-  transition: opacity var(--transition-fast);
+  color: var(--color-text-secondary);
+  opacity: 0.7;
+  transition: all var(--transition-fast);
   padding: 2px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
 }
 
 .copy-btn:hover {

@@ -9,14 +9,19 @@
       <h1 class="page-title"><Settings :size="28" style="vertical-align: middle" /> Cấu hình VPS</h1>
       <p class="page-subtitle">Tùy chỉnh gói <strong>{{ pkg?.name }}</strong> theo nhu cầu của bạn</p>
 
-      <!-- Nếu không tìm thấy gói -->
-      <div v-if="!pkg" class="not-found glass-card">
-        <p>❌ Không tìm thấy gói VPS này.</p>
-        <NuxtLink to="/" class="btn btn-primary">← Quay về trang chủ</NuxtLink>
+      <!-- Mobile: Lưu ý lướt xuống để thanh toán -->
+      <div v-if="pkg" class="mobile-scroll-notice">
+        <ArrowDown :size="16" />
+        Lướt xuống dưới để xem mã QR thanh toán
       </div>
 
       <!-- Layout 2 cột -->
-      <div v-else class="checkout-grid">
+      <div v-else-if="!pkg" class="not-found glass-card">
+        <p>Không tìm thấy gói VPS này.</p>
+        <NuxtLink to="/" class="btn btn-primary">← Quay về trang chủ</NuxtLink>
+      </div>
+
+      <div v-if="pkg" class="checkout-grid">
         <!-- CỘT TRÁI: Cấu hình -->
         <div class="config-section">
           <!-- Thông tin gói cơ bản -->
@@ -101,24 +106,53 @@
             </div>
           </div>
 
+          <!-- Chọn chu kỳ thanh toán -->
+          <div class="config-card glass-card">
+            <h3><CalendarClock :size="16" style="vertical-align: middle" /> Chu kỳ thanh toán</h3>
+            <div class="cycle-options">
+              <label class="cycle-option" :class="{ active: months === 1 }">
+                <input type="radio" v-model="months" :value="1" />
+                <div class="cycle-content">
+                  <span class="cycle-title">1 Tháng</span>
+                  <span class="cycle-price">{{ pkg.priceLabel }} VNĐ/tháng</span>
+                </div>
+              </label>
+
+              <label class="cycle-option" :class="{ active: months === 3 }">
+                <input type="radio" v-model="months" :value="3" />
+                <div class="cycle-content">
+                  <div class="cycle-title-wrap">
+                    <span class="cycle-title">3 Tháng</span>
+                    <span class="discount-badge">-5%</span>
+                  </div>
+                  <span class="cycle-price">{{ formatPrice(pkg.price * 3 * 0.95) }} VNĐ/3 tháng</span>
+                </div>
+              </label>
+            </div>
+          </div>
+
           <!-- Tổng tiền -->
           <div class="config-card glass-card total-card">
             <div class="total-breakdown">
               <div class="info-row">
-                <span>Gói {{ pkg.name }}</span>
-                <span>{{ pkg.priceLabel }} VNĐ</span>
+                <span>Gói {{ pkg.name }} x {{ months }} tháng</span>
+                <span>{{ formatPrice(pkg.price * months) }} VNĐ</span>
+              </div>
+              <div v-if="months === 3" class="info-row discount-row">
+                <span>Giảm giá (5%)</span>
+                <span>- {{ formatPrice(pkg.price * 3 * 0.05) }} VNĐ</span>
               </div>
               <div v-if="extraCpu > 0" class="info-row">
-                <span>+ {{ extraCpu }} CPU core</span>
-                <span>{{ formatPrice(extraCpu * 35000) }} VNĐ</span>
+                <span>+ {{ extraCpu }} CPU core x {{ months }} tháng</span>
+                <span>{{ formatPrice(extraCpu * 35000 * months) }} VNĐ</span>
               </div>
               <div v-if="extraRam > 0" class="info-row">
-                <span>+ {{ extraRam }} GB RAM</span>
-                <span>{{ formatPrice(extraRam * 25000) }} VNĐ</span>
+                <span>+ {{ extraRam }} GB RAM x {{ months }} tháng</span>
+                <span>{{ formatPrice(extraRam * 25000 * months) }} VNĐ</span>
               </div>
               <div v-if="extraStorage > 0" class="info-row">
-                <span>+ {{ extraStorage }} GB Storage</span>
-                <span>{{ formatPrice(extraStorage * 2000) }} VNĐ</span>
+                <span>+ {{ extraStorage }} GB Storage x {{ months }} tháng</span>
+                <span>{{ formatPrice(extraStorage * 2000 * months) }} VNĐ</span>
               </div>
               <div class="info-row total-row">
                 <span>Tổng thanh toán</span>
@@ -200,7 +234,7 @@
 </template>
 
 <script setup lang="ts">
-import { Settings, Package, Monitor, Rocket, Cpu, MemoryStick, HardDrive, QrCode, Landmark, Copy, Info, CircleCheck } from 'lucide-vue-next'
+import { Settings, Package, Monitor, Rocket, Cpu, MemoryStick, HardDrive, QrCode, Landmark, Copy, Info, CircleCheck, ArrowDown, CalendarClock } from 'lucide-vue-next'
 
 // SEO
 useHead({ title: 'Cấu hình & Thanh toán VPS - VPS Shop' })
@@ -239,15 +273,18 @@ const extraCpu = ref(0)
 const extraRam = ref(0)
 const extraStorage = ref(0)
 
+// Chu kỳ thanh toán (tháng)
+const months = ref(1)
+
 // Tính tổng tiền
 const totalAmount = computed(() => {
   if (!pkg.value) return 0
-  return (
-    pkg.value.price +
-    extraCpu.value * 35000 +
-    extraRam.value * 25000 +
-    extraStorage.value * 2000
-  )
+
+  const basePriceMultiplier = months.value === 3 ? (months.value * 0.95) : months.value
+  const baseCost = pkg.value.price * basePriceMultiplier
+  const addonsCost = (extraCpu.value * 35000 + extraRam.value * 25000 + extraStorage.value * 2000) * months.value
+
+  return baseCost + addonsCost
 })
 
 // Bank info
@@ -303,6 +340,7 @@ async function handleSubmit() {
         extraRam: extraRam.value,
         extraStorage: extraStorage.value,
         extraCpu: extraCpu.value,
+        months: months.value,
       },
     })
     // Redirect sang trang My VPS
@@ -600,9 +638,13 @@ async function handleSubmit() {
   border: none;
   cursor: pointer;
   font-size: 13px;
-  opacity: 0.5;
-  transition: opacity var(--transition-fast);
+  color: var(--color-text-secondary);
+  opacity: 0.7;
+  transition: all var(--transition-fast);
   padding: 2px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
 }
 
 .copy-btn:hover {
@@ -639,6 +681,44 @@ async function handleSubmit() {
 .submit-btn {
   padding: var(--space-md) var(--space-xl);
   font-size: 16px;
+  animation: pulse-glow 2s ease-in-out infinite;
+  position: relative;
+}
+
+.submit-btn:disabled {
+  animation: none;
+}
+
+@keyframes pulse-glow {
+  0%, 100% {
+    box-shadow: 0 0 8px rgba(129, 140, 248, 0.3);
+  }
+  50% {
+    box-shadow: 0 0 20px rgba(129, 140, 248, 0.6), 0 0 40px rgba(129, 140, 248, 0.2);
+    transform: scale(1.02);
+  }
+}
+
+/* Mobile scroll notice */
+.mobile-scroll-notice {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: var(--space-sm) var(--space-md);
+  margin-bottom: var(--space-md);
+  background: rgba(251, 191, 36, 0.08);
+  border: 1px solid rgba(251, 191, 36, 0.2);
+  border-radius: var(--radius-md);
+  color: var(--color-warning);
+  font-size: 13px;
+  font-weight: 600;
+  animation: bounce-hint 2s ease-in-out infinite;
+}
+
+@keyframes bounce-hint {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(3px); }
 }
 
 /* Fade */
@@ -653,6 +733,87 @@ async function handleSubmit() {
 
   .payment-sticky {
     position: static;
+  }
+
+  .mobile-scroll-notice {
+    display: flex;
+  }
+}
+/* Billing Cycle */
+.cycle-options {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-md);
+  margin-top: var(--space-sm);
+}
+
+.cycle-option {
+  display: flex;
+  align-items: center;
+  padding: var(--space-md);
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  cursor: pointer;
+  transition: all var(--transition-fast);
+  position: relative;
+  overflow: hidden;
+}
+
+.cycle-option input {
+  display: none;
+}
+
+.cycle-option:hover {
+  border-color: rgba(255, 255, 255, 0.2);
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.cycle-option.active {
+  border-color: var(--color-accent-primary);
+  background: rgba(129, 140, 248, 0.08);
+  box-shadow: 0 0 0 1px var(--color-accent-primary);
+}
+
+.cycle-content {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.cycle-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.cycle-title {
+  font-weight: 700;
+  color: var(--color-text-primary);
+  font-size: 15px;
+}
+
+.cycle-price {
+  font-size: 13px;
+  color: var(--color-text-secondary);
+}
+
+.discount-badge {
+  background: rgba(52, 211, 153, 0.15);
+  color: var(--color-success);
+  font-size: 11px;
+  font-weight: 700;
+  padding: 2px 6px;
+  border-radius: 4px;
+}
+
+.discount-row span {
+  color: var(--color-success);
+}
+
+@media (max-width: 640px) {
+  .cycle-options {
+    grid-template-columns: 1fr;
   }
 }
 </style>

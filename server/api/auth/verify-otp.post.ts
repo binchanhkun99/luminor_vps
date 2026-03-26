@@ -47,6 +47,7 @@ export default defineEventHandler(async (event) => {
   const token = signToken({
     userId: user._id.toString(),
     email: user.email,
+    role: user.role || 'user',
   })
 
   // Set HTTP-only cookie (bảo mật, không truy cập được từ JS)

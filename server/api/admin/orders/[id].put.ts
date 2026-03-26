@@ -1,18 +1,21 @@
 /**
  * API: PUT /api/admin/orders/:id
  * Admin: Xác nhận thanh toán + gửi thông tin VPS cho user
- * Xác thực bằng header x-admin-key
+ * Xác thực bằng JWT token + role admin
  *
  * Body: { ip, username, password, note? }
  */
 import { Order } from '../../../models/order.model'
 
 export default defineEventHandler(async (event) => {
-  // Xác thực admin bằng secret key
-  const adminKey = getHeader(event, 'x-admin-key')
-  const config = useRuntimeConfig()
+  // Xác thực admin bằng JWT token
+  const token = getCookie(event, 'auth_token')
+  if (!token) {
+    throw createError({ statusCode: 401, message: 'Chưa đăng nhập' })
+  }
 
-  if (!adminKey || adminKey !== config.adminKey) {
+  const payload = verifyToken(token)
+  if (!payload || payload.role !== 'admin') {
     throw createError({ statusCode: 403, message: 'Không có quyền truy cập' })
   }
 

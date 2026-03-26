@@ -5,17 +5,19 @@
 interface AuthUser {
   id: string
   email: string
+  role: string
 }
 
 // State dùng chung giữa các component (singleton pattern)
 const user = ref<AuthUser | null>(null)
 const isLoggedIn = computed(() => !!user.value)
+const isAdmin = computed(() => user.value?.role === 'admin')
 const isLoading = ref(false)
+const isInitialized = ref(false)
 
 export function useAuth() {
   /**
-   * Lấy thông tin user hiện tại từ server
-   * Gọi khi app load để kiểm tra đã đăng nhập chưa
+   * Lấy thông hiện tại từ server
    */
   async function fetchUser() {
     try {
@@ -23,6 +25,8 @@ export function useAuth() {
       user.value = data.user
     } catch {
       user.value = null
+    } finally {
+      isInitialized.value = true
     }
   }
 
@@ -83,7 +87,9 @@ export function useAuth() {
   return {
     user: readonly(user),
     isLoggedIn,
+    isAdmin,
     isLoading: readonly(isLoading),
+    isInitialized: readonly(isInitialized),
     fetchUser,
     sendOtp,
     verifyOtp,
