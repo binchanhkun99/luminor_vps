@@ -10,7 +10,8 @@
         <div class="footer-brand">
           <div class="footer-logo">
             <img src="~/assets/images/logo.png" alt="VPSShop" class="footer-logo-img" />
-            <span class="logo-text">VPS<span class="accent">Shop</span></span>
+            <span class="logo-text">Luminor<span class="accent">VPS</span></span>
+            
           </div>
           <p class="footer-desc">
             Dịch vụ VPS chất lượng cao, giá cả hợp lý.<br />

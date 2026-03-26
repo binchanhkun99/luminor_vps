@@ -8,7 +8,7 @@
       <!-- Logo -->
       <NuxtLink to="/" class="header-logo">
         <img src="~/assets/images/logo.png" alt="VPSShop" class="logo-img" />
-        <span class="logo-text">VPS<span class="logo-accent">Shop</span></span>
+        <span class="logo-text">Luminor<span class="logo-accent">VPS</span></span>
       </NuxtLink>
 
       <!-- Navigation -->
