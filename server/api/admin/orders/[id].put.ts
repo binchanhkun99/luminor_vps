@@ -35,6 +35,16 @@ export default defineEventHandler(async (event) => {
     })
   }
 
+  // Tính toán expiredAt dựa trên order.months (mặc định 1 tháng nếu ko có)
+  const orderDoc = await Order.findById(orderId)
+  if (!orderDoc) {
+    throw createError({ statusCode: 404, message: 'Không tìm thấy order' })
+  }
+
+  const months = orderDoc.months || 1
+  const expiredAt = new Date()
+  expiredAt.setMonth(expiredAt.getMonth() + months)
+
   // Cập nhật order
   const order = await Order.findByIdAndUpdate(
     orderId,
@@ -42,6 +52,7 @@ export default defineEventHandler(async (event) => {
       status: 'confirmed',
       vpsInfo: { ip, username, password, note: note || '' },
       confirmedAt: new Date(),
+      expiredAt: expiredAt,
     },
     { new: true }
   )
@@ -59,6 +70,8 @@ export default defineEventHandler(async (event) => {
       status: order.status,
       vpsInfo: order.vpsInfo,
       confirmedAt: order.confirmedAt,
+      expiredAt: order.expiredAt,
+      isRenewing: order.isRenewing,
     },
   }
 })

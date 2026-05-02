@@ -91,6 +91,14 @@
                 <span class="vps-label">Ghi chú</span>
                 <span class="vps-value note-text">{{ order.vpsInfo.note }}</span>
               </div>
+              <div class="vps-row">
+                <span class="vps-label">Ngày hết hạn</span>
+                <span class="vps-value">
+                  <span :class="{'text-warning': isExpiringSoon(order.expiredAt)}">{{ formatExpiredDate(order.expiredAt) }}</span>
+                  <button v-if="canRenew(order.expiredAt) && !order.isRenewing" class="btn btn-primary btn-sm ml-2" @click="openRenewModal(order)">Gia hạn</button>
+                  <span v-else-if="order.isRenewing" class="badge badge-pending ml-2">Đang chờ duyệt gia hạn</span>
+                </span>
+              </div>
             </div>
           </div>
 
@@ -124,6 +132,67 @@
       <Transition name="fade">
         <div v-if="showCopied" class="copied-toast">✅ Đã sao chép!</div>
       </Transition>
+
+      <!-- Renew Modal -->
+      <Teleport to="body">
+        <div v-if="showRenewModal" class="modal-overlay" @click.self="showRenewModal = false">
+          <div class="modal-content payment-modal glass-card">
+            <div class="modal-header">
+              <h2>🔄 Gia hạn VPS</h2>
+              <button class="modal-close" @click="showRenewModal = false">✕</button>
+            </div>
+            
+            <div class="order-info glass-card">
+              <div class="order-row">
+                <span class="order-label">Gói VPS:</span>
+                <span class="order-value">{{ selectedRenewOrder?.packageName }}</span>
+              </div>
+              <div class="order-divider"></div>
+              <div class="order-row total-row">
+                <span class="order-label">Số tiền gia hạn:</span>
+                <span class="order-value total-price">{{ formatPrice(renewBankDetails?.amount || 0) }} VNĐ</span>
+              </div>
+            </div>
+
+            <div class="qr-section">
+              <h3 class="section-title">Quét mã QR để thanh toán gia hạn</h3>
+              <div class="qr-wrapper">
+                <img :src="renewBankDetails?.qrUrl" alt="QR Code" class="qr-image" loading="lazy" />
+              </div>
+            </div>
+
+            <div class="bank-details glass-card">
+              <div class="bank-row">
+                <span class="bank-label">Ngân hàng:</span>
+                <span class="bank-value">VIB (Vietnam International Bank)</span>
+              </div>
+              <div class="bank-row">
+                <span class="bank-label">Số tài khoản:</span>
+                <span class="bank-value">
+                  {{ renewBankDetails?.bankAccount }}
+                  <button class="copy-btn" @click="copyText(renewBankDetails?.bankAccount || '')"><Copy :size="13" /></button>
+                </span>
+              </div>
+              <div class="bank-row">
+                <span class="bank-label">Nội dung CK:</span>
+                <span class="bank-value transfer-content">
+                  {{ renewBankDetails?.info }}
+                  <button class="copy-btn" @click="copyText(renewBankDetails?.info || '')"><Copy :size="13" /></button>
+                </span>
+              </div>
+            </div>
+
+            <div class="notice glass-card mt-3">
+              <p>ℹ️ Sau khi chuyển khoản xong, vui lòng bấm nút bên dưới để gửi yêu cầu cho admin.</p>
+            </div>
+
+            <button class="btn btn-primary btn-lg btn-block mt-3" :disabled="isSubmittingRenew" @click="submitRenew">
+              <span v-if="isSubmittingRenew" class="spinner"></span>
+              <span v-else>Đã chuyển khoản</span>
+            </button>
+          </div>
+        </div>
+      </Teleport>
     </div>
   </div>
 </template>
@@ -134,6 +203,7 @@ import { ServerCog, Package, Clock, KeyRound, Copy, Eye, EyeOff } from 'lucide-v
 // SEO
 useHead({ title: 'VPS của tôi - VPS Shop' })
 
+const config = useRuntimeConfig()
 const { isLoggedIn } = useAuth()
 
 // Redirect nếu chưa login
@@ -177,6 +247,68 @@ function formatPrice(n: number): string {
 
 function formatDate(dateStr: string): string {
   return new Date(dateStr).toLocaleString('vi-VN')
+}
+
+function formatExpiredDate(dateStr?: string) {
+  if (!dateStr) return '04/04/2026'
+  return new Date(dateStr).toLocaleDateString('vi-VN')
+}
+
+function canRenew(dateStr?: string) {
+  const expiredDate = dateStr ? new Date(dateStr) : new Date('2026-04-04')
+  const now = new Date()
+  const diffDays = (expiredDate.getTime() - now.getTime()) / (1000 * 3600 * 24)
+  return diffDays <= 5
+}
+
+function isExpiringSoon(dateStr?: string) {
+  const expiredDate = dateStr ? new Date(dateStr) : new Date('2026-04-04')
+  const now = new Date()
+  const diffDays = (expiredDate.getTime() - now.getTime()) / (1000 * 3600 * 24)
+  return diffDays <= 5 && diffDays >= 0
+}
+
+// Renew Modal
+const showRenewModal = ref(false)
+const selectedRenewOrder = ref<any>(null)
+const isSubmittingRenew = ref(false)
+
+const renewBankDetails = computed(() => {
+  if (!selectedRenewOrder.value) return null
+  const bankAccount = config.public.bankAccount as string
+  const bankAccountName = config.public.bankAccountName as string
+  const bankCode = config.public.bankCode as string
+  const amount = selectedRenewOrder.value.totalAmount || selectedRenewOrder.value.amount
+  const info = `Gia han VPS ${selectedRenewOrder.value.id.slice(-6)}`
+  
+  return {
+    bankAccount,
+    info,
+    amount,
+    qrUrl: `https://img.vietqr.io/image/${bankCode}-${bankAccount}-compact2.png?amount=${amount}&addInfo=${encodeURIComponent(info)}&accountName=${encodeURIComponent(bankAccountName)}`
+  }
+})
+
+function openRenewModal(order: any) {
+  selectedRenewOrder.value = order
+  showRenewModal.value = true
+}
+
+async function submitRenew() {
+  if (!selectedRenewOrder.value || isSubmittingRenew.value) return
+  isSubmittingRenew.value = true
+  
+  try {
+    await $fetch(`/api/orders/${selectedRenewOrder.value.id}/request-renew`, { method: 'POST' })
+    showCopied.value = true
+    setTimeout(() => { showCopied.value = false }, 2000)
+    showRenewModal.value = false
+    await fetchOrders()
+  } catch (err: any) {
+    alert(err.data?.message || 'Có lỗi xảy ra')
+  } finally {
+    isSubmittingRenew.value = false
+  }
 }
 
 // Copy to clipboard

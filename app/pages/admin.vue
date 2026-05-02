@@ -24,6 +24,10 @@
             <span class="stat-number confirmed-num">{{ confirmedOrders.length }}</span>
             <span class="stat-label">Đã duyệt</span>
           </div>
+          <div class="stat-card glass-card">
+            <span class="stat-number text-warning">{{ renewingOrders.length }}</span>
+            <span class="stat-label">Gia hạn</span>
+          </div>
         </div>
       </div>
 
@@ -38,6 +42,9 @@
         <div class="tabs">
           <button class="tab" :class="{ active: activeTab === 'pending' }" @click="activeTab = 'pending'">
             <Clock :size="14" /> Chờ duyệt ({{ pendingOrders.length }})
+          </button>
+          <button class="tab" :class="{ active: activeTab === 'renewing' }" @click="activeTab = 'renewing'">
+            <Calendar :size="14" /> Chờ gia hạn ({{ renewingOrders.length }})
           </button>
           <button class="tab" :class="{ active: activeTab === 'confirmed' }" @click="activeTab = 'confirmed'">
             <CircleCheck :size="14" /> Đã duyệt ({{ confirmedOrders.length }})
@@ -64,6 +71,7 @@
                   <span class="badge" :class="order.status === 'confirmed' ? 'badge-success' : 'badge-pending'">
                     {{ order.status === 'confirmed' ? 'Đã duyệt' : 'Chờ duyệt' }}
                   </span>
+                  <span v-if="order.isRenewing" class="badge badge-warning ml-2">Yêu cầu gia hạn</span>
                 </div>
                 <div class="row-details">
                   <span><Mail :size="12" /> {{ order.userEmail }}</span>
@@ -90,7 +98,10 @@
               <div v-else-if="order.vpsInfo" class="row-vps-info">
                 <span class="vps-tag"><Globe :size="12" /> {{ order.vpsInfo.ip }}</span>
                 <span class="vps-tag"><User2 :size="12" /> {{ order.vpsInfo.username }}</span>
-                <span class="vps-date">{{ formatDate(order.confirmedAt) }}</span>
+                <span class="vps-date">Hết hạn: {{ formatExpiredDate(order.expiredAt) }}</span>
+                <button v-if="order.isRenewing" class="btn btn-primary btn-sm ml-2" @click="openRenewModal(order)">
+                  Duyệt gia hạn
+                </button>
               </div>
             </div>
           </div>
@@ -137,6 +148,34 @@
       </Transition>
     </Teleport>
 
+    <!-- Renew Modal -->
+    <Teleport to="body">
+      <Transition name="fade">
+        <div v-if="showRenewModal" class="modal-overlay" @click.self="showRenewModal = false">
+          <div class="modal glass-card">
+            <h3><Calendar :size="18" /> Duyệt gia hạn VPS</h3>
+            <p class="modal-subtitle">
+              Gói <strong>{{ selectedRenewOrder?.packageName }}</strong> - {{ selectedRenewOrder?.months || 1 }} tháng
+            </p>
+
+            <div class="form-group">
+              <label>Ngày hết hạn mới *</label>
+              <input v-model="renewForm.expiredAt" type="date" class="input" />
+              <p class="text-muted mt-1 text-xs">Hệ thống đã tự động cộng {{ selectedRenewOrder?.months || 1 }} tháng, bạn có thể chỉnh sửa nếu cần.</p>
+            </div>
+
+            <div class="modal-actions">
+              <button class="btn btn-ghost" @click="showRenewModal = false">Huỷ</button>
+              <button class="btn btn-primary" :disabled="isRenewingAction || !renewForm.expiredAt" @click="confirmRenew">
+                <span v-if="isRenewingAction" class="spinner"></span>
+                <span v-else>Xác nhận duyệt</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </Transition>
+    </Teleport>
+
     <!-- Toast -->
     <Transition name="fade">
       <div v-if="toastMsg" class="toast" :class="toastType">{{ toastMsg }}</div>
@@ -145,7 +184,7 @@
 </template>
 
 <script setup lang="ts">
-import { ShieldCheck, Clock, CircleCheck, List, Package, Mail, Monitor, Send, Globe, User2 } from 'lucide-vue-next'
+import { ShieldCheck, Clock, CircleCheck, List, Package, Mail, Monitor, Send, Globe, User2, Calendar } from 'lucide-vue-next'
 
 // SEO
 useHead({ title: 'Admin Dashboard - VPS Shop' })
@@ -164,14 +203,17 @@ watchEffect(() => {
 // State
 const loading = ref(true)
 const orders = ref<any[]>([])
-const activeTab = ref<'pending' | 'confirmed' | 'all'>('pending')
+const activeTab = ref<'pending' | 'confirmed' | 'renewing' | 'all'>('pending')
 
 // Computed
 const pendingOrders = computed(() => orders.value.filter(o => o.status === 'pending'))
-const confirmedOrders = computed(() => orders.value.filter(o => o.status === 'confirmed'))
+const confirmedOrders = computed(() => orders.value.filter(o => o.status === 'confirmed' && !o.isRenewing))
+const renewingOrders = computed(() => orders.value.filter(o => o.isRenewing))
+
 const filteredOrders = computed(() => {
   if (activeTab.value === 'pending') return pendingOrders.value
   if (activeTab.value === 'confirmed') return confirmedOrders.value
+  if (activeTab.value === 'renewing') return renewingOrders.value
   return orders.value
 })
 
@@ -255,6 +297,49 @@ async function confirmOrder() {
   }
 }
 
+// Renew Modal
+const showRenewModal = ref(false)
+const selectedRenewOrder = ref<any>(null)
+const isRenewingAction = ref(false)
+const renewForm = reactive({
+  expiredAt: ''
+})
+
+function openRenewModal(order: any) {
+  selectedRenewOrder.value = order
+  
+  // Auto calculate new date
+  const currentExpired = order.expiredAt ? new Date(order.expiredAt) : new Date('2026-04-04')
+  const months = order.months || 1
+  currentExpired.setMonth(currentExpired.getMonth() + months)
+  
+  // Format for input type="date"
+  renewForm.expiredAt = currentExpired.toISOString().split('T')[0]
+  
+  showRenewModal.value = true
+}
+
+async function confirmRenew() {
+  if (!selectedRenewOrder.value || isRenewingAction.value) return
+  isRenewingAction.value = true
+
+  try {
+    await $fetch(`/api/admin/orders/${selectedRenewOrder.value.id}/renew`, {
+      method: 'PUT',
+      body: {
+        expiredAt: renewForm.expiredAt
+      },
+    })
+    showRenewModal.value = false
+    showToast('✅ Đã duyệt gia hạn VPS thành công!')
+    await fetchOrders()
+  } catch (error: any) {
+    showToast(error.data?.message || 'Có lỗi xảy ra', 'toast-error')
+  } finally {
+    isRenewingAction.value = false
+  }
+}
+
 // Helpers
 function formatPrice(n: number): string {
   return n.toLocaleString('vi-VN')
@@ -263,6 +348,11 @@ function formatPrice(n: number): string {
 function formatDate(dateStr: string): string {
   if (!dateStr) return 'N/A'
   return new Date(dateStr).toLocaleString('vi-VN')
+}
+
+function formatExpiredDate(dateStr?: string) {
+  if (!dateStr) return '04/04/2026'
+  return new Date(dateStr).toLocaleDateString('vi-VN')
 }
 </script>
 

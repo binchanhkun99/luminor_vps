@@ -83,6 +83,18 @@ const orderSchema = new mongoose.Schema({
     default: null,
   },
 
+  // Ngày hết hạn VPS
+  expiredAt: {
+    type: Date,
+    default: null,
+  },
+
+  // Trạng thái đang yêu cầu gia hạn
+  isRenewing: {
+    type: Boolean,
+    default: false,
+  },
+
   createdAt: {
     type: Date,
     default: Date.now,

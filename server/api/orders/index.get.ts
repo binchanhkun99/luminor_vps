@@ -36,6 +36,8 @@ export default defineEventHandler(async (event) => {
       vpsInfo: order.status === 'confirmed' ? order.vpsInfo : null,
       confirmedAt: order.confirmedAt,
       createdAt: order.createdAt,
+      expiredAt: order.expiredAt,
+      isRenewing: order.isRenewing,
     })),
   }
 })
